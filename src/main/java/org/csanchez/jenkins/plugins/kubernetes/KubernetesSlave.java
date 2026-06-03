@@ -80,6 +80,9 @@ public class KubernetesSlave extends AbstractCloudSlave {
      * to provision a new agent. This allows detection of retry attempts when a pod fails and
      * Jenkins requests a replacement agent for the same template.
      *
+     * <p>Dynamic pod template IDs are UUID-based and unique per {@code podTemplate()} step
+     * invocation, so entries from different builds or clouds cannot collide.
+     *
      * <p>Entries are removed when the corresponding dynamic template is removed from the cloud
      * (i.e., when the {@code podTemplate} step block exits). See
      * {@link KubernetesCloud#removeDynamicTemplate(PodTemplate)}.
@@ -100,8 +103,9 @@ public class KubernetesSlave extends AbstractCloudSlave {
     private transient Pod pod;
 
     /**
-     * Zero-based retry attempt index for this pod.
-     * {@code 0} means the first provisioning attempt; {@code 1} means the first retry, etc.
+     * Attempt index for this pod, starting at {@code 0} for the very first provisioning.
+     * A value of {@code 1} means one prior attempt failed and this pod is the first retry;
+     * {@code 2} means two prior attempts failed, etc.
      * This is a transient field set at construction time and never persisted.
      */
     private transient int retryAttempt;
@@ -130,10 +134,11 @@ public class KubernetesSlave extends AbstractCloudSlave {
     }
 
     /**
-     * Returns the zero-based retry attempt index for this pod.
-     * {@code 0} means the first provisioning attempt; {@code 1} means the first retry, etc.
+     * Returns the attempt index for this pod.
+     * {@code 0} means the first provisioning (not a retry); {@code 1} means the first retry
+     * (one prior attempt failed); {@code 2} means the second retry, etc.
      *
-     * @return the retry attempt index
+     * @return the attempt index (0 = first attempt, &gt;0 = retry)
      */
     public int getRetryAttempt() {
         return retryAttempt;

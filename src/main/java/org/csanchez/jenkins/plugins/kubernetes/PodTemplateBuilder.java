@@ -98,7 +98,11 @@ public class PodTemplateBuilder {
     public static final String LABEL_KUBERNETES_CONTROLLER = "kubernetes.jenkins.io/controller";
     /** Label added to retry pods: {@code kubernetes.jenkins.io/retry=true}. */
     public static final String LABEL_KUBERNETES_RETRY = "kubernetes.jenkins.io/retry";
-    /** Annotation added to retry pods with the 1-based retry number (e.g. {@code "1"} for the first retry). */
+    /**
+     * Annotation added to retry pods. The value equals {@link KubernetesSlave#getRetryAttempt()}:
+     * {@code "1"} for the first retry, {@code "2"} for the second retry, etc.
+     * Absent on the first provisioning attempt.
+     */
     public static final String ANNOTATION_KUBERNETES_RETRY_ATTEMPT = "kubernetes.jenkins.io/retry-attempt";
     static final String NO_RECONNECT_AFTER_TIMEOUT =
             SystemProperties.getString(PodTemplateBuilder.class.getName() + ".noReconnectAfter", "1d");
