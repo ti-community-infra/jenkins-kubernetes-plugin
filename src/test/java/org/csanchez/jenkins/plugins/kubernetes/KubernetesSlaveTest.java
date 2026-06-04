@@ -165,6 +165,53 @@ public class KubernetesSlaveTest {
     }
 
     @Test
+    public void testRetryAttemptTracking() throws Exception {
+        // Verifies that the Builder increments retryAttempt for each successive provisioning of
+        // the same pod template, and that the counter is cleaned up when the template is removed.
+        KubernetesCloud cloud = new KubernetesCloud("kube");
+        r.jenkins.clouds.add(cloud);
+
+        PodTemplate podTemplate = new PodTemplate();
+        podTemplate.setName("retry-test");
+        podTemplate.setLabel("retry-test");
+
+        // First provisioning: retryAttempt must be 0 (not a retry).
+        KubernetesSlave first = new KubernetesSlave.Builder()
+                .podTemplate(podTemplate)
+                .cloud(cloud)
+                .build();
+        assertEquals("First provisioning should not be a retry", 0, first.getRetryAttempt());
+
+        // Second provisioning with the same template: retryAttempt must be 1 (first retry).
+        KubernetesSlave second = new KubernetesSlave.Builder()
+                .podTemplate(podTemplate)
+                .cloud(cloud)
+                .build();
+        assertEquals("Second provisioning should be retry #1", 1, second.getRetryAttempt());
+
+        // Third provisioning: retryAttempt must be 2 (second retry).
+        KubernetesSlave third = new KubernetesSlave.Builder()
+                .podTemplate(podTemplate)
+                .cloud(cloud)
+                .build();
+        assertEquals("Third provisioning should be retry #2", 2, third.getRetryAttempt());
+
+        // After the dynamic template is removed (podTemplate step exits), the counter is reset.
+        cloud.addDynamicTemplate(podTemplate);
+        cloud.removeDynamicTemplate(podTemplate);
+        assertFalse(
+                "Provision count must be cleared after template removal",
+                KubernetesSlave.TEMPLATE_PROVISION_COUNTS.containsKey(podTemplate.getId()));
+
+        // Provisioning after reset: retryAttempt must be 0 again.
+        KubernetesSlave afterReset = new KubernetesSlave.Builder()
+                .podTemplate(podTemplate)
+                .cloud(cloud)
+                .build();
+        assertEquals("After counter reset, first provisioning should not be a retry", 0, afterReset.getRetryAttempt());
+    }
+
+    @Test
     public void testGetPodRetention() {
         try {
             List<KubernetesSlaveTestCase<PodRetention>> cases = Arrays.asList(
