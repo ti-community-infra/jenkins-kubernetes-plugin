@@ -60,6 +60,8 @@ public class KubernetesDeclarativeAgentScript extends DeclarativeAgentScript2<Ku
                         }
 
                         // call the main body
+                        def nodeName = script.env.NODE_NAME
+                        script.echo "K8S-DECLARATIVE: entering body via container=${container} node=${nodeName}"
                         if (container == 'jnlp') {
                             // If default container is not changed by the pipeline user,
                             // do not enclose the body with a `container` statement.
@@ -67,6 +69,7 @@ public class KubernetesDeclarativeAgentScript extends DeclarativeAgentScript2<Ku
                         } else {
                             script.container(container, body)
                         }
+                        script.echo "K8S-DECLARATIVE: body.call() returned node=${nodeName}"
                     }
                 }
             }
