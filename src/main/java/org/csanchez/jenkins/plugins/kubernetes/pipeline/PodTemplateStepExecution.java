@@ -166,7 +166,7 @@ public class PodTemplateStepExecution extends AbstractStepExecutionImpl {
         cloud.addDynamicTemplate(newTemplate);
         BodyInvoker invoker = getContext()
                 .newBodyInvoker()
-                .withContexts(step, new PodTemplateContext(namespace, name))
+                .withContexts(step, new PodTemplateContext(namespace, name), newTemplate)
                 .withCallback(new PodTemplateCallback(newTemplate, cloudName));
         if (step.getLabel() == null) {
             invoker.withContext(EnvironmentExpander.merge(

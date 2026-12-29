@@ -73,6 +73,8 @@ public class KubernetesSlave extends AbstractCloudSlave {
     private static final ResourceBundleHolder HOLDER = ResourceBundleHolder.get(Messages.class);
 
     private final String cloudName;
+    private final int retryAttempt;
+
     private String namespace;
 
     @NonNull
@@ -99,6 +101,11 @@ public class KubernetesSlave extends AbstractCloudSlave {
             throw new IllegalStateException("Unable to resolve pod template from id=" + podTemplateId);
         }
         return template;
+    }
+
+    /** Number of preceding attempts in this Pipeline retry scope, zero on first execution. */
+    public int getRetryAttempt() {
+        return retryAttempt;
     }
 
     @NonNull
@@ -215,6 +222,7 @@ public class KubernetesSlave extends AbstractCloudSlave {
         setNodeProperties(template.getNodeProperties());
         this.cloudName = cloudName;
         this.template = template;
+        this.retryAttempt = template.retryAttempt;
         this.podTemplateId = template.getId();
     }
 

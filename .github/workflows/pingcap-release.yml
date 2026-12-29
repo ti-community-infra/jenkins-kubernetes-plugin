@@ -1,9 +1,9 @@
-name: PingCAP Kubernetes plugin
+name: Ti Community Kubernetes plugin
 on:
   push:
-    branches: [release-pingcap]
+    branches: [release/ti-community]
   pull_request:
-    branches: [release-pingcap]
+    branches: [release/ti-community]
 
 permissions:
   contents: read

@@ -203,6 +203,9 @@ public class PodTemplate extends AbstractDescribableImpl<PodTemplate> implements
 
     private transient boolean readonlyFromUi;
 
+    // Saved with the dynamic template in the Pipeline checkpoint. Static templates stay at zero.
+    volatile int retryAttempt;
+
     @NonNull
     public String getId() {
         return id;

@@ -95,6 +95,8 @@ public class PodTemplateBuilder {
     public static final String WORKSPACE_VOLUME_NAME = "workspace-volume";
     public static final Pattern FROM_DIRECTIVE = Pattern.compile("^FROM (.*)$");
 
+    public static final String LABEL_KUBERNETES_RETRY = "kubernetes.jenkins.io/retry";
+    public static final String ANNOTATION_KUBERNETES_RETRY_ATTEMPT = "kubernetes.jenkins.io/retry-attempt";
     public static final String LABEL_KUBERNETES_CONTROLLER = "kubernetes.jenkins.io/controller";
     static final String NO_RECONNECT_AFTER_TIMEOUT =
             SystemProperties.getString(PodTemplateBuilder.class.getName() + ".noReconnectAfter", "1d");
@@ -239,6 +241,12 @@ public class PodTemplateBuilder {
         Map<String, String> annotations = getAnnotationsMap(template.getAnnotations());
         if (!annotations.isEmpty()) {
             metadataBuilder.withAnnotations(annotations);
+        }
+
+        if (agent != null && agent.getRetryAttempt() > 0) {
+            metadataBuilder.addToLabels(LABEL_KUBERNETES_RETRY, "true");
+            metadataBuilder.addToAnnotations(
+                    ANNOTATION_KUBERNETES_RETRY_ATTEMPT, Integer.toString(agent.getRetryAttempt()));
         }
 
         var builder = metadataBuilder.endMetadata().withNewSpec();

@@ -512,6 +512,7 @@ public class PodTemplateUtils {
         yamls.addAll(template.getYamls());
         podTemplate.setYamls(yamls);
         podTemplate.setListener(template.getListener());
+        podTemplate.retryAttempt = template.retryAttempt;
 
         LOGGER.log(Level.FINEST, "Pod templates combined: {0}", podTemplate);
         return podTemplate;
