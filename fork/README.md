@@ -9,6 +9,7 @@ Target that branch for downstream changes. Keep upstream contributions on separa
 | --- | --- | --- |
 | `4568.v451eb_61b_83ea_-fork.1` | [4568.v451eb_61b_83ea_](https://github.com/jenkinsci/kubernetes-plugin/releases/tag/4568.v451eb_61b_83ea_) | [PR 2925](https://github.com/jenkinsci/kubernetes-plugin/pull/2925) fixes provisioning reservations after restart, failed plans and delayed callbacks. |
 | `4568.v451eb_61b_83ea_-fork.2` | Same base | Restores [the 4437 retry metadata](https://github.com/ti-community-infra/jenkins-kubernetes-plugin/pull/1) with Pipeline attempt tracking. Includes all fork.1 fixes. |
+| `4568.v451eb_61b_83ea_-fork.3` | Same base | Restores retry metadata for Pipeline bodies that were already running or queued when the controller upgraded. Includes all fork.2 fixes. |
 
 ## Retry behavior
 
@@ -24,6 +25,16 @@ Use separate dynamic templates with unique labels for independently retried para
 One shared template cannot distinguish sibling requests for the same label, so branch-local
 retries below a shared parallel block do not promote siblings to on-demand capacity.
 Static templates, a retry outside the template, and allocation without a Pipeline retry are unmarked.
+
+### Upgrading a running Pipeline
+
+Checkpoints from 4437 and 4560 only contain the template step and scope.
+For a new node request in a resumed body, the plugin looks up the dynamic template
+by cloud, build, generated template name and namespace. A missing or ambiguous match
+leaves the pod unmarked. For a retry already queued at upgrade, the plugin checks
+the active node request against its innermost template step and saved label before
+re-registering the template. This requires Jenkins to retain the node arguments.
+Existing pods are not relabeled.
 
 ## Historical releases and upstream tracking
 

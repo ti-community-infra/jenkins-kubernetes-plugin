@@ -4,15 +4,20 @@ import hudson.model.Label;
 import java.io.IOException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import org.csanchez.jenkins.plugins.kubernetes.pipeline.PodTemplateStepExecution;
 import org.jenkinsci.plugins.variant.OptionalExtension;
+import org.jenkinsci.plugins.workflow.actions.ArgumentsAction;
 import org.jenkinsci.plugins.workflow.actions.BodyInvocationAction;
 import org.jenkinsci.plugins.workflow.flow.StepListener;
 import org.jenkinsci.plugins.workflow.graph.BlockEndNode;
+import org.jenkinsci.plugins.workflow.graph.BlockStartNode;
 import org.jenkinsci.plugins.workflow.graph.FlowNode;
 import org.jenkinsci.plugins.workflow.graph.StepNode;
 import org.jenkinsci.plugins.workflow.steps.Step;
 import org.jenkinsci.plugins.workflow.steps.StepContext;
 import org.jenkinsci.plugins.workflow.support.steps.ExecutorStep;
+import org.kohsuke.accmod.Restricted;
+import org.kohsuke.accmod.restrictions.NoExternalUse;
 
 /** Capture Pipeline retries before the node step enters the queue, outside Jenkins' provisioning locks. */
 @OptionalExtension(requirePlugins = "workflow-durable-task-step")
@@ -25,7 +30,7 @@ public final class PodRetryListener implements StepListener {
             return;
         }
         try {
-            var template = context.get(PodTemplate.class);
+            var template = PodTemplateStepExecution.templateForNode(context);
             if (template == null) {
                 return;
             }
@@ -41,6 +46,54 @@ public final class PodRetryListener implements StepListener {
         } catch (IOException | RuntimeException failure) {
             LOGGER.log(Level.FINE, "Could not read the Pipeline retry scope", failure);
         }
+    }
+
+    /** An already queued node does not fire StepListener again when the controller resumes. */
+    @Restricted(NoExternalUse.class)
+    public static void restoreQueuedAttempt(PodTemplate template, StepContext context) {
+        if (template.retryAttempt != 0) {
+            return;
+        }
+        try {
+            var owner = context.get(FlowNode.class);
+            if (owner == null) {
+                return;
+            }
+            // Only inspect current node requests owned by this exact podTemplate invocation.
+            for (var head : owner.getExecution().getCurrentHeads()) {
+                if (!(head instanceof BlockStartNode) || !isStep(head, "node") || !belongsTo(head, owner)) {
+                    continue;
+                }
+                var argument = ArgumentsAction.getArguments(head).get("label");
+                if (argument instanceof String expression) {
+                    var label = Label.get(expression);
+                    if (label != null && label.matches(template.getLabelSet())) {
+                        template.retryAttempt = attempt(head);
+                        return;
+                    }
+                }
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        } catch (IOException | RuntimeException failure) {
+            LOGGER.log(Level.FINE, "Could not recover queued retry metadata", failure);
+        }
+    }
+
+    private static boolean belongsTo(FlowNode node, FlowNode owner) {
+        for (var block : node.iterateEnclosingBlocks()) {
+            if (isStep(block, "podTemplate")) {
+                return block.getId().equals(owner.getId());
+            }
+        }
+        return false;
+    }
+
+    private static boolean isStep(FlowNode node, String name) {
+        var descriptor = node instanceof StepNode step ? step.getDescriptor() : null;
+        return descriptor != null
+                && name.equals(descriptor.getFunctionName())
+                && node.getPersistentAction(BodyInvocationAction.class) == null;
     }
 
     private static int attempt(FlowNode node) {

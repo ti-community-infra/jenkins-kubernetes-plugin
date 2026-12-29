@@ -6,6 +6,7 @@ import edu.umd.cs.findbugs.annotations.CheckForNull;
 import edu.umd.cs.findbugs.annotations.NonNull;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import hudson.AbortException;
+import hudson.Util;
 import hudson.model.ItemGroup;
 import hudson.model.Job;
 import hudson.model.Run;
@@ -15,6 +16,7 @@ import java.io.IOException;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -25,6 +27,7 @@ import org.csanchez.jenkins.plugins.kubernetes.KubernetesFolderProperty;
 import org.csanchez.jenkins.plugins.kubernetes.Messages;
 import org.csanchez.jenkins.plugins.kubernetes.PodAnnotation;
 import org.csanchez.jenkins.plugins.kubernetes.PodImagePullSecret;
+import org.csanchez.jenkins.plugins.kubernetes.PodRetryListener;
 import org.csanchez.jenkins.plugins.kubernetes.PodTemplate;
 import org.csanchez.jenkins.plugins.kubernetes.PodTemplateUtils;
 import org.csanchez.jenkins.plugins.kubernetes.PodUtils;
@@ -33,6 +36,8 @@ import org.jenkinsci.plugins.workflow.steps.BodyExecutionCallback;
 import org.jenkinsci.plugins.workflow.steps.BodyInvoker;
 import org.jenkinsci.plugins.workflow.steps.EnvironmentExpander;
 import org.jenkinsci.plugins.workflow.steps.StepContext;
+import org.kohsuke.accmod.Restricted;
+import org.kohsuke.accmod.restrictions.NoExternalUse;
 
 public class PodTemplateStepExecution extends AbstractStepExecutionImpl {
 
@@ -53,6 +58,9 @@ public class PodTemplateStepExecution extends AbstractStepExecutionImpl {
     private final String cloudName;
 
     private PodTemplate newTemplate = null;
+
+    // Absent (false) in checkpoints written before queued retry recovery was available.
+    private boolean retryStateSaved = true;
 
     PodTemplateStepExecution(PodTemplateStep step, StepContext context) {
         super(context);
@@ -178,6 +186,43 @@ public class PodTemplateStepExecution extends AbstractStepExecutionImpl {
         return false;
     }
 
+    /**
+     * Older Pipeline bodies saved the step and its generated template name, but not the template itself.
+     * onResume re-registers the dynamic template with the owning run. A scheduling label alone is
+     * ambiguous across builds and parallel branches.
+     */
+    @Restricted(NoExternalUse.class)
+    @CheckForNull
+    public static PodTemplate templateForNode(StepContext context) throws IOException, InterruptedException {
+        var direct = context.get(PodTemplate.class);
+        if (direct != null) {
+            return direct;
+        }
+        var scope = context.get(PodTemplateContext.class);
+        if (scope == null || scope.getName() == null) {
+            return null;
+        }
+        var owner = context.get(PodTemplateStep.class);
+        var run = context.get(Run.class);
+        if (owner == null || run == null) {
+            return null;
+        }
+        var cloud = resolveCloud(owner.getCloud());
+        var namespace = Util.fixEmptyAndTrim(scope.getNamespace());
+        PodTemplate match = null;
+        for (var candidate : PodTemplateMap.get().getTemplates(cloud)) {
+            if (candidate.getRun() == run
+                    && scope.getName().equals(candidate.getName())
+                    && Objects.equals(namespace, candidate.getNamespace())) {
+                if (match != null) {
+                    return null;
+                }
+                match = candidate;
+            }
+        }
+        return match;
+    }
+
     @NonNull
     private static KubernetesCloud resolveCloud(final String cloudName) throws AbortException {
         KubernetesCloud cloud;
@@ -244,6 +289,10 @@ public class PodTemplateStepExecution extends AbstractStepExecutionImpl {
             TaskListener listener = getContext().get(TaskListener.class);
             newTemplate.setListener(listener);
             newTemplate.setRun(getContext().get(Run.class));
+            if (!retryStateSaved) {
+                PodRetryListener.restoreQueuedAttempt(newTemplate, getContext());
+                retryStateSaved = true;
+            }
             LOGGER.log(Level.FINE, "Re-registering template with id=" + newTemplate.getId() + " after resume");
             if (VERBOSE) {
                 listener.getLogger()
