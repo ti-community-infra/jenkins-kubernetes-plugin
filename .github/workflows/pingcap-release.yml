@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   verify:
-    if: github.repository == 'wuhuizuo/jenkins-kubernetes-plugin'
+    if: github.repository == 'ti-community-infra/jenkins-kubernetes-plugin'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

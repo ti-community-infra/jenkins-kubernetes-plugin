@@ -1,6 +1,6 @@
 # PingCAP Kubernetes plugin distribution
 
-Maintain this distribution on [release-pingcap](https://github.com/wuhuizuo/jenkins-kubernetes-plugin/tree/release-pingcap).
+Maintain this distribution on [release-pingcap](https://github.com/ti-community-infra/jenkins-kubernetes-plugin/tree/release-pingcap).
 Target that branch for downstream changes. Keep upstream contributions on separate topic branches.
 
 ## Patch inventory
@@ -23,7 +23,7 @@ This branch starts from upstream 4568. Deployments relying on those labels need 
 ```bash
 version=$(cat fork/VERSION)
 (cd target && shasum -a 256 -c kubernetes.hpi.sha256)
-gh release create "$version" --repo wuhuizuo/jenkins-kubernetes-plugin \
+gh release create "$version" --repo ti-community-infra/jenkins-kubernetes-plugin \
   --target "$(git rev-parse HEAD)" --draft --title "$version" \
   --notes-file /path/to/release-notes.md target/kubernetes.hpi target/kubernetes.hpi.sha256
 ```
